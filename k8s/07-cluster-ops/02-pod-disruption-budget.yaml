@@ -1,0 +1,39 @@
+# ==============================================================================
+# [파일 목적]
+# 워커 노드 유지보수(`kubectl cordon`, `kubectl drain`, `kubectl uncordon`) 시에도
+# 서비스가 1초도 중단되지 않도록 최소 보장 파드 수를 강제하는 **`PodDisruptionBudget` (PDB)** 매니페스트입니다.
+#
+# [아키텍처 내 역할 & 왜 필요한가?]
+# - 관리자가 노드를 업그레이드하거나 커널 패치를 하기 위해 `kubectl drain <노드명>`을 실행하면
+#   그 노드에 있던 파드들을 일제히 퇴거(Evict)시킵니다.
+# - 만약 우연히 `vibe-lotto-app` 파드 2개가 동시에 퇴거되거나, 새 노드에 파드가 아직 `Ready`가 되기 전에
+#   남은 파드마저 죽어버리면 그 순간 웹 서비스 장애(Downtime)가 발생합니다.
+# - `PodDisruptionBudget`에서 `minAvailable: 1` (또는 `maxUnavailable: 1`)을 선언하면,
+#   Kubernetes Eviction API가 **"현재 살아있는(`Ready`) 파드가 최소 1개 이상 보장될 때만"**
+#   `kubectl drain`이 파드를 종료할 수 있도록 안전장치를 걸어줍니다!
+#
+# [앞선 Module 0 ~ 6와의 충돌 방지 설계 (Zero-Conflict Design)]
+# - 우리의 `vibe-lotto-app`은 `replicas: 2`이고 Module 3의 `podAntiAffinity`에 의해
+#   `worker`와 `worker2`에 1개씩 나뉘어 있습니다.
+# - 따라서 `minAvailable: 1`로 설정하면 `vibe-cluster-worker` 노드를 `drain`할 때
+#   `worker2` 노드에 1개가 살아있으므로 데드락(무한 대기) 없이 즉시 안전하게 드레인이 완료됩니다!
+#   (주의: 만약 `replicas: 2`인데 `minAvailable: 2`로 설정하면 1개도 못 줄이므로 `kubectl drain`이
+#    영원히 멈추는 데드락에 빠집니다! CKA 트러블슈팅 핵심 포인트!)
+# ==============================================================================
+
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vibe-lotto-app-pdb
+  namespace: vibe-lotto
+  labels:
+    app.kubernetes.io/name: vibe-lotto-app-pdb
+spec:
+  # minAvailable: 자발적 중단(drain 등) 중에도 항상 Ready 상태로 살아있어야 하는 최소 파드 수(정수 또는 백분율 "50%")
+  # (참고: minAvailable과 maxUnavailable 중 하나만 지정할 수 있으며 동시에 둘 다 쓸 수는 없습니다.)
+  minAvailable: 1
+  # selector: 보호할 대상 파드의 라벨 (vibe-lotto-app 파드 2개를 대상으로 지정)
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibe-lotto-app
+      tier: backend
