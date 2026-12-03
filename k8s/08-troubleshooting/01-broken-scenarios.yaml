@@ -1,0 +1,138 @@
+# ==============================================================================
+# [파일 목적]
+# Module 8 (CKA 트러블슈팅 30% 비중 모의고사)를 위한 **의도적으로 고장 낸(Broken) 매니페스트**입니다.
+#
+# [앞선 Module 0 ~ 7와의 완벽한 격리 설계 (Zero-Conflict Sandbox)]
+# - 우리가 공들여 구축한 `vibe-lotto` 네임스페이스의 운영 리소스들을 절대 건드리지 않기 위해,
+#   모든 장애 시나리오는 별도의 격리된 네임스페이스인 **`vibe-troubleshooting`** 안에 생성됩니다!
+# - 따라서 마음껏 부수고, 진단하고, `kubectl edit` 또는 파일 수정 후 `kubectl apply`로 고쳐볼 수 있습니다.
+#
+# [출제된 3가지 실전 장애 미션 (스스로 원인을 찾아 고쳐보세요!)]
+# - 미션 1 (`deploy/broken-scheduler-app`): 파드가 `Pending` 상태에서 영원히 뜨지 않습니다.
+# - 미션 2 (`deploy/broken-crash-app`): 파드가 `ImagePullBackOff` -> 고치고 나면 `CrashLoopBackOff`에 빠집니다.
+# - 미션 3 (`svc/broken-web-service`): `broken-web` 파드는 `1/1 Running`인데, Service로 요청을 보내면 연결이 안 됩니다.
+# ==============================================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vibe-troubleshooting
+  labels:
+    purpose: cka-troubleshooting-exam
+---
+# ------------------------------------------------------------------------------
+# [미션 1] 왜 이 파드는 Running이 되지 않고 계속 'Pending' 상태일까요?
+# 힌트 명령어: `kubectl describe pod -n vibe-troubleshooting -l app=broken-scheduler-app`
+# ------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-scheduler-app
+  namespace: vibe-troubleshooting
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: broken-scheduler-app
+  template:
+    metadata:
+      labels:
+        app: broken-scheduler-app
+    spec:
+      # 스케줄러에게 특정 라벨이 있는 노드로만 가라고 조건을 걸어두었습니다.
+      # 과연 우리 클러스터(kubectl get nodes --show-labels)에 이 라벨을 가진 노드가 있을까요?
+      nodeSelector:
+        tier: frontend
+      containers:
+        - name: web
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo 'Mission 1 Clear!' && sleep 3600"]
+---
+# ------------------------------------------------------------------------------
+# [미션 2] 왜 이 파드는 처음엔 이미지를 못 가져오고, 이미지를 고쳐도 계속 죽었다 살아났다(CrashLoopBackOff) 할까요?
+# 힌트 명령어:
+#   1) `kubectl describe pod -n vibe-troubleshooting -l app=broken-crash-app`
+#   2) `kubectl logs -n vibe-troubleshooting -l app=broken-crash-app`
+# ------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-crash-app
+  namespace: vibe-troubleshooting
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: broken-crash-app
+  template:
+    metadata:
+      labels:
+        app: broken-crash-app
+    spec:
+      containers:
+        - name: lotto-worker
+          # 장애 원인이 2겹으로 숨어 있습니다! (1: 존재하지 않는 이미지 태그, 2: 시작 명령어 오타 & 잘못된 헬스체크 포트)
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          # 힌트: busybox 쉘에서 무한 대기할 때 'sleep 3600'을 써야 하는데 명령어 철자가 맞나요?
+          command: ["sh", "-c", "echo 'Starting worker...' && sleep 3600"]
+---
+# ------------------------------------------------------------------------------
+# [미션 3] 파드(`broken-web`)는 1/1 Running으로 멀쩡히 떠 있는데,
+#          왜 `broken-web-service`로 접속하면 응답이 없을까요?
+# 힌트 명령어:
+#   1) `kubectl get endpoints -n vibe-troubleshooting broken-web-service`
+#   2) `kubectl get pods -n vibe-troubleshooting --show-labels`
+#   3) `kubectl describe svc -n vibe-troubleshooting broken-web-service`
+# ------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-web
+  namespace: vibe-troubleshooting
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lotto-mini-web
+      role: frontend-ui
+  template:
+    metadata:
+      labels:
+        app: lotto-mini-web
+        role: frontend-ui
+    spec:
+      containers:
+        - name: httpd
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          # busybox 내장 웹 서버(httpd)를 8080 포트로 띄웁니다!
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /www
+              echo "Mission 3 Clear! Connected to lotto-mini-web!" > /www/index.html
+              httpd -f -p 8080 -h /www
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: broken-web-service
+  namespace: vibe-troubleshooting
+spec:
+  type: ClusterIP
+  # 장애 포인트가 2군데 있습니다!
+  # 1) 위 Deployment가 띄운 파드의 labels와 이 Service의 selector가 정확히 일치하나요?
+  # 2) 위 컨테이너(httpd)는 몇 번 포트(8080)를 열고 있는데, 이 Service의 targetPort는 몇 번으로 되어 있나요?
+  selector:
+    app: lotto-mini-web
+    role: frontend-ui
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8080
