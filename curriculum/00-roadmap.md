@@ -46,12 +46,13 @@ flowchart LR
 ## 3. 단계별 마일스톤 요약
 
 ### Phase 1: Kubernetes 코어 마스터 및 CKA 완벽 대비 ([`01-kubernetes-and-cka.md`](./01-kubernetes-and-cka.md))
-- **목표**: 샘플 앱을 순수 Kubernetes YAML(`k8s/`)로 배포하고, 클러스터 운영/관리 능력(CKA 수준)을 확보합니다.
-- **산출물**: `Deployment`, `Service`, `Ingress`, `ConfigMap`, `Secret`, `PV/PVC`, `NetworkPolicy`, `RBAC` 매니페스트 및 `Kind` 멀티 노드 설정 파일.
+- **목표**: 샘플 앱(**Vibe Lotto 6/45 + MySQL 8.0**)을 순수 Kubernetes YAML(`k8s/`)로 배포하고, 클러스터 운영/관리 능력(CKA 수준)을 확보합니다.
+- **산출물**: `Deployment`, `Service`, `Ingress`, `ConfigMap`, `Secret`, `PV/PVC`, `NetworkPolicy`, `RBAC`, `PDB`, `etcd` 백업 및 트러블슈팅 실습 완료 (`Modules 1~8`).
+- **트랙 A (CKA 최단기 합격 우선)**: Phase 2의 **Helm CLI 기본 운용**을 마친 직후, `Module 9 (CKA 심화: Gateway API, Kustomize, HPA, 실제 etcd 복구, 노드 장애 복구, 타임어택 모의고사)`을 먼저 완주하여 **CKA 취득 후** Phase 3~5로 넘어갑니다.
 
 ### Phase 2: Helm을 통한 매니페스트 패키징 및 환경 분리 ([`02-helm.md`](./02-helm.md))
-- **목표**: Phase 1에서 작성한 수많은 YAML 파일의 중복을 제거하고, `dev` / `staging` / `prod` 환경별로 손쉽게 배포할 수 있는 Helm Chart(`helm/`)로 변환합니다.
-- **산출물**: 커스텀 Helm Chart, 환경별 `values-*.yaml`, 헬퍼 템플릿(`_helpers.tpl`), 릴리스 롤백 및 생명주기 실습 기록.
+- **목표**: Phase 1에서 작성한 수많은 YAML 파일의 중복을 제거하고, `dev` / `prod` 환경별로 손쉽게 배포할 수 있는 커스텀 Helm Chart(`helm/vibe-app/`)로 변환하며, **CKA 시험용 Helm CLI 운용 역량**을 확보합니다.
+- **산출물**: 커스텀 Helm Chart(`helm/vibe-app/`), `values-dev.yaml` / `values-prod.yaml`, 헬퍼 템플릿(`_helpers.tpl`), `checksum/config` 자동 롤링 업데이트 및 `helm rollback` 실습.
 
 ### Phase 3: GitHub Actions를 활용한 CI 파이프라인 구축 ([`03-github-actions.md`](./03-github-actions.md))
 - **목표**: 애플리케이션 코드가 변경될 때 자동으로 테스트, Docker 이미지 빌드, 보안 취약점 스캔(Trivy), 컨테이너 레지스트리(GHCR) Push, 그리고 Helm `values.yaml`의 이미지 태그를 자동 업데이트하는 CI 워크플로우(`.github/workflows/`)를 구축합니다.

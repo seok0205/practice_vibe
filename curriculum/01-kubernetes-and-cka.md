@@ -101,10 +101,26 @@
      - `ETCDCTL_API=3 etcdctl snapshot save` (CA 인증서, 서버 인증서, 키 경로 지정)
      - 장애 상황을 가정한 `etcdctl snapshot restore` 및 Static Pod 경로 수정
 
-### Module 8: 실전 트러블슈팅 시나리오 (Troubleshooting - 시험 30% 비중)
-- **실습 방식**: 에이전트가 의도적으로 고장 난(Broken) 클러스터나 매니페스트를 제시하면, 학습자가 원인을 찾아 복구하는 모의고사 형태로 진행합니다.
-  - 시나리오 1: `ImagePullBackOff`, `CrashLoopBackOff`, `Pending` 상태의 파드 원인 분석 및 복구
-  - 시나리오 2: Service로 트래픽이 전달되지 않는 현상 (Label Selector 불일치, `targetPort` 오류, NetworkPolicy 차단) 해결
-  - 시나리오 3: Worker Node가 `NotReady` 상태일 때 SSH 접속 후 `systemctl status kubelet`, `journalctl -u kubelet` 로그를 분석하여 설정 파일(`/var/lib/kubelet/config.yaml`) 오류 수정
-  - 시나리오 4: Control Plane Static Pod(`kube-apiserver`, `kube-scheduler`) 매니페스트 오타로 인한 API 서버 다운 복구
+### Module 8: 실전 트러블슈팅 시나리오 (Troubleshooting - 시험 30% 비중) — ✅ 완료 (`k8s/08-troubleshooting/`)
+- **실습 방식**: 격리된 `vibe-troubleshooting` 네임스페이스에 의도적으로 고장 낸(Broken) 3대 장애 시나리오를 배포하고 원인을 진단·복구한 뒤 자동 채점 스크립트(`02-verify-fixes.sh`)로 검증 완료.
+  - 미션 1: `nodeSelector` 불일치로 인한 `Pending` 파드 복구
+  - 미션 2: 잘못된 이미지 태그(`ImagePullBackOff`) + 실행 명령어 오타(`CrashLoopBackOff`) 2중 장애 복구
+  - 미션 3: Service `selector` 불일치(빈 Endpoints) + `targetPort` 오류 복구
+
+---
+
+### Module 9: [트랙 A] 최신 CKA 합격 직결 심화 과정 (`k8s/09-cka-deep-dive/`) — 🔜 진행 예정
+> Phase 1(Modules 1~8)과 Phase 2의 Helm CLI 기본 운용을 마친 직후, **CKA 자격증 최단기 합격**을 위해 최신 출제 경향과 실전 복구/속도전을 집중 공략하는 심화 모듈입니다.
+
+1. **Part 1: Kustomize 기초 (`kubectl apply -k`) & CRD (CustomResourceDefinition)**
+   - `kustomization.yaml` Base/Overlay 구조, `configMapGenerator`, `images` 태그 교체, 클러스터 CRD 조회 및 활용
+2. **Part 2: Gateway API (`GatewayClass`, `Gateway`, `HTTPRoute`) — 최신 CKA 필수 출제!**
+   - 기존 `Ingress`의 한계와 차세대 표준 Gateway API 구조 이해, `Ingress` → `HTTPRoute` 마이그레이션 및 트래픽 가중치(Canary) 라우팅 실습
+3. **Part 3: 오토스케일링(`HPA`) & 리소스 거버넌스 (`ResourceQuota`, `LimitRange`, `PriorityClass`)**
+   - `HorizontalPodAutoscaler` (`autoscaling/v2`) 설정 및 `metrics-server` 연동, 네임스페이스 쿼터 및 파드 우선순위 제어
+4. **Part 4: 실제 `etcdutl snapshot restore` 복구 & 노드(`kubelet`)/Control Plane 장애 복구**
+   - 리소스 삭제 후 `etcdutl snapshot restore` 및 `/etc/kubernetes/manifests/etcd.yaml` 볼륨 경로 교체를 통한 실제 데이터 되살리기
+   - `kubelet` 데몬 장애(`systemctl` / `journalctl`) 및 `kube-apiserver.yaml` Static Pod 오타 복구 실전
+5. **Part 5: CKA 실전 타임어택 모의고사 (12~15문제 + 자동 채점기)**
+   - 명령형 CLI 단축어(`--dry-run=client -o yaml`), `vim` 세팅, 다중 Context 전환을 활용한 제한 시간 내 실전 모의고사
 
